@@ -1,10 +1,9 @@
 #npm run build
 #docker build . -t jesus2787/nest-reservafrac:latest
 FROM node:18-slim
-# Instala dependencias del sistema necesarias para Chromium
+#Instala solo lo necesario para puppeteer
 RUN apt-get update && apt-get install -y \
-  wget \
-  ca-certificates \
+  chromium \
   fonts-liberation \
   libappindicator3-1 \
   libasound2 \
@@ -30,14 +29,15 @@ RUN apt-get update && apt-get install -y \
   --no-install-recommends && \
   apt-get clean && rm -rf /var/lib/apt/lists/*
 
+WORKDIR /usr/app
 
-RUN mkdir -p /usr/app/
-WORKDIR /usr/app/nest-reservafrac-backend
+# Copia solo lo necesario
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+COPY package*.json ./
+RUN npm install --omit=dev
 
+COPY dist ./dist
 
-
-
-COPY . . 
-RUN npm install
 EXPOSE 2001
-CMD ["node","dist/main.js"]
+CMD ["node", "dist/main.js"]

@@ -15,6 +15,7 @@ import { WaypayModule } from './catalogs/waypay/waypay.module';
 import { HouseModule } from './residential/house/house.module';
 import { ClientModule } from './residential/client/client.module';
 import { CfeContractModule } from './residential/cfe_contract/cfe_contract.module';
+import { HistCfeContractReceiptModule } from './residential/hist_cfe_contract_recepit/hist_cfe_contract_receipt.module';
 
 
 @Module({
@@ -52,7 +53,9 @@ import { CfeContractModule } from './residential/cfe_contract/cfe_contract.modul
 
     ClientModule,
 
-    CfeContractModule
+    CfeContractModule,
+
+    HistCfeContractReceiptModule
 
   ],
   controllers: [AppController],

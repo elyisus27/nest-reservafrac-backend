@@ -12,9 +12,9 @@ async function bootstrap() {
     'http://192.168.11.136:4200',   //phone test
     'http://localhost:4200',
 
-    'http://184.73.212.190' //AWS Elastic IP for production environment
-
-
+    'http://localhost:80',
+    'https://condominioreserva.com',
+    'http://condominioreserva.com'
   ];
   // Reflect the origin if it's in the allowed list or not defined (cURL, Postman, etc.)
   const corsOptions = {

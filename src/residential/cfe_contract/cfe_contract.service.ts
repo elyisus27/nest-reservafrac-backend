@@ -10,6 +10,18 @@ import { CFE_PWD, CFE_URL, CFE_USER, DB_TYPE } from '../../config/constants';
 import { ConfigService } from '@nestjs/config';
 const puppeteerExtra = puppeteer as unknown as puppeteer.Puppeteer & { Page: any };
 
+const getPuppeteerExecutablePath = () => {
+  if (process.env.PUPPETEER_EXECUTABLE_PATH) return process.env.PUPPETEER_EXECUTABLE_PATH;
+  if (process.platform === 'linux') return '/usr/bin/chromium';
+  return undefined;
+};
+
+const getPuppeteerLaunchOptions = (headless: boolean): puppeteer.LaunchOptions => ({
+  executablePath: getPuppeteerExecutablePath(),
+  headless,
+  args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+});
+
 @Injectable()
 export class CfeContractService {
   constructor(
@@ -31,8 +43,8 @@ export class CfeContractService {
       const SKIP = filters.limit * (filters.page - 1);
 
       const queryBuilder = this.cfeRepo.createQueryBuilder('q')
-        .select('q.contract_id AS contractId, q.street,  q.receipt_date AS receiptDate, q.payment_status AS paymentStatus, q.billingPeriod AS billingPeriod')
-        //.addSelect(`CASE q.billing_period WHEN 1 THEN 'Mensual' WHEN 2 THEN 'Bimestral' ELSE 'desconocido' END`, 'billingPeriod') - cambiarlo por 
+        .select('q.contract_id AS contractId, q.street,  q.receipt_date AS receiptDate, q.payment_status AS paymentStatus, q.billingPeriod AS billingPeriod, q.billingPeriodType AS billingPeriodType')
+        //.addSelect(`CASE q.billing_period WHEN 1 THEN 'Mensual' WHEN 2 THEN 'Bimestral' ELSE 'desconocido' END`, 'billingPeriod')
         //.addSelect(`CASE q.payment_status WHEN 1 THEN 'No Pagado' WHEN 2 THEN 'Pagado' ELSE 'desconocido' END`, 'paymentStatus')
         .addSelect('q.receipt_months AS receiptMonths, q.service_number AS serviceNumber, q.meter_number AS meterNumber')
         .addSelect(' q.client_name AS clientName, q.payment_due_date AS paymentDueDate,   CONCAT("$", FORMAT(q.total,2)) AS total, DATE_FORMAT(updated_at,"%d/%m/%y %H:%i") AS updatedAt')
@@ -58,7 +70,7 @@ export class CfeContractService {
 
 
       return { success: true, data: { items: list, totalItems: total } };
-    } catch (error) {
+    } catch (error:any) {
       return { success: false, message: error.message, error: error }
     }
 
@@ -69,10 +81,7 @@ export class CfeContractService {
     try {
       //puppeteer.use(StealthPlugin());
       console.log('TRACE: Inicio de updateBalance'); // Log de inicio
-      const browser = await puppeteer.launch({
-        headless: true, // o true si usas Puppeteer < 20
-        args: ['--no-sandbox', '--disable-setuid-sandbox'],
-      });
+      const browser = await puppeteer.launch(getPuppeteerLaunchOptions(true));
       const page = await browser.newPage();
       await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36');
       await page.setExtraHTTPHeaders({ 'Accept-Language': 'es-ES,es;q=0.9', });
@@ -133,7 +142,7 @@ export class CfeContractService {
       let saved = await this.cfeRepo.save(mergedContracts);
       return { success: true, data: saved };
 
-    } catch (error) {
+    } catch (error:any) {
       return { success: false, message: error.message, error: error }
     }
   }
@@ -142,7 +151,7 @@ export class CfeContractService {
     try {
 
       const browser = await puppeteer.launch({
-        headless: false,
+        ...getPuppeteerLaunchOptions(false),
         userDataDir: './sessions/telegram' // compartido entre sesiones
       });
 
@@ -171,7 +180,10 @@ export class CfeContractService {
         },
       });
 
-      const telegramBrowser = await puppeteer.launch({ headless: false, userDataDir: './sessions/telegram' });
+      const telegramBrowser = await puppeteer.launch({
+        ...getPuppeteerLaunchOptions(false),
+        userDataDir: './sessions/telegram',
+      });
       const telegramPage = await telegramBrowser.newPage();
       await telegramPage.goto('https://web.telegram.org/k/', { waitUntil: 'networkidle2' });
       await this.openChatWithCFE(telegramPage);
@@ -185,7 +197,7 @@ export class CfeContractService {
 
       await telegramBrowser.close();
 
-      const micfeBrowser = await puppeteer.launch({ headless: false });
+      const micfeBrowser = await puppeteer.launch(getPuppeteerLaunchOptions(false));
       const micfePage = await micfeBrowser.newPage();
       await this.loginToMicfe(micfePage);
 
@@ -217,7 +229,7 @@ export class CfeContractService {
   }
 
   async getActiveContractsFromMicfe(): Promise<string[]> {
-    const browser = await puppeteer.launch({ headless: true });
+    const browser = await puppeteer.launch(getPuppeteerLaunchOptions(true));
     const page = await browser.newPage();
     await page.goto(this.configService.get<string>(CFE_URL));
 
